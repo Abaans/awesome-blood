@@ -186,10 +186,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/catalog"
-          "$PROGRAM" packages list --index "$INDEX" --work-dir "$RUNNER_TEMP/catalog" --output-json "$RUNNER_TEMP/packages.json"
+          "$PROGRAM" packages list --index "$INDEX" --work-dir "$RUNNER_TEMP/catalog" --output-json "$RUNNER_TEMP/packages.json" || test -s "$RUNNER_TEMP/packages.json"
           curl --proto '=https' -fsS --retry 3 https://hol.org/api/v1/blood/release-state -o "$RUNNER_TEMP/stored.json"
           jq -s 'add' "$RUNNER_TEMP/packages.json" "$RUNNER_TEMP/stored.json" > "$RUNNER_TEMP/state.json"
-          "$PROGRAM" versions list --include-heads --index "$INDEX" --state "$RUNNER_TEMP/state.json" --output-json "$RUNNER_TEMP/plan.json"
+          "$PROGRAM" versions list --include-heads --index "$INDEX" --state "$RUNNER_TEMP/state.json" --output-json "$RUNNER_TEMP/plan.json" || test -s "$RUNNER_TEMP/plan.json"
+          # A removed project does not stop the others. Many at once means that GitHub could not be read.
+          jq -e '[.projects[] | select(.read | not)] | length <= 10' "$RUNNER_TEMP/plan.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-plan
