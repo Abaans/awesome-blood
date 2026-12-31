@@ -203,7 +203,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        batch: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -239,7 +239,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/projects"
-          jq --argjson i "$BATCH" '.projects |= [to_entries[] | .key as $repo | .value | .versions |= [to_entries[] | select(($repo + .key) % 10 == $i) | .value] | select(.versions | length > 0)]' "$RUNNER_TEMP/plan/plan.json" > "$RUNNER_TEMP/batch.json"
+          jq --argjson i "$BATCH" '.projects |= [to_entries[] | .key as $repo | .value | .versions |= [to_entries[] | select(($repo + .key) % 30 == $i) | .value] | select(.versions | length > 0)]' "$RUNNER_TEMP/plan/plan.json" > "$RUNNER_TEMP/batch.json"
           "$PROGRAM" versions scan --plan "$RUNNER_TEMP/batch.json" --scanner "$SCANNER" --tool-commit "$COMMIT" \
             --blood "$(command -v blood)" --work-dir "$RUNNER_TEMP/projects" --output-dir "$RUNNER_TEMP/results"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -251,11 +251,13 @@ jobs:
   send-releases:
     name: Verify and send release records
     needs: [plan-releases, check-releases]
-    if: ${{ !cancelled() && needs.check-releases.result == 'success' }}
+    # A batch that failed has no results to download, so only its own records are missing.
+    if: ${{ !cancelled() && needs.plan-releases.result == 'success' }}
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
-        batch: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        batch: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -282,7 +284,7 @@ jobs:
           PROGRAM: ${{ steps.tools.outputs.program }}
         run: |
           set -euo pipefail
-          jq --argjson i "$BATCH" '.projects |= [to_entries[] | .key as $repo | .value | .versions |= [to_entries[] | select(($repo + .key) % 10 == $i) | .value] | select(.versions | length > 0)]' "$RUNNER_TEMP/plan/plan.json" > "$RUNNER_TEMP/batch.json"
+          jq --argjson i "$BATCH" '.projects |= [to_entries[] | .key as $repo | .value | .versions |= [to_entries[] | select(($repo + .key) % 30 == $i) | .value] | select(.versions | length > 0)]' "$RUNNER_TEMP/plan/plan.json" > "$RUNNER_TEMP/batch.json"
           args=()
           if [ "$VALIDATE_ONLY" = true ]; then args+=(--dry-run); fi
           "$PROGRAM" versions report "${args[@]}" --plan "$RUNNER_TEMP/batch.json" \
